@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from service.api.v1.statistics import router as statistics_router
+from service.api.v1.test_results import router as test_results_router
 from service.db.database import engine
 
 
@@ -26,5 +27,9 @@ async def health():
 
 app.include_router(
     statistics_router,
+    prefix="/api/v1",
+)
+app.include_router(
+    test_results_router,
     prefix="/api/v1",
 )
