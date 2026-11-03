@@ -14,6 +14,53 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 5s
+      retries: 5
+
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres_db:5432/${POSTGRES_DB}
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+    command: >
+      sh -c "alembic upgrade head &&
+             exec uvicorn service.main:app --host 0.0.0.0 --port 8000"
+
+  postgres_test:
+    image: postgres:17-alpine
+    profiles: [ "test" ]
+
+    environment:
+      POSTGRES_DB: ajax_test_test
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 5s
+      retries: 5
+
+  tests:
+    build: .
+    profiles: [ "test" ]
+
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres_test:5432/ajax_test_test
+      TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres_test:5432/ajax_test_test
+
+    depends_on:
+      postgres_test:
+        condition: service_healthy
+
+    command: >
+      sh -c "alembic upgrade head &&
+             python -m pytest tests/ -v"
+
 volumes:
   postgres_data:
-  
