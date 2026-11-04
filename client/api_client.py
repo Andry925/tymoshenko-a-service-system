@@ -14,6 +14,22 @@ class ApiClient:
         response.raise_for_status()
         return response.json()
 
+    def create_test_result(self, data: dict) -> dict:
+        response = httpx.post(
+            f"{self.base_url}/api/v1/test_result",
+            json=data,
+            timeout=5.0,
+        )
+        response.raise_for_status()
+        return response.json()
+
+    def delete_test_result(self, record_id: int) -> None:
+        response = httpx.delete(
+            f"{self.base_url}/api/v1/test_result/{record_id}",
+            timeout=5.0,
+        )
+        response.raise_for_status()
+
 
 if __name__ == "__main__":
     client = ApiClient()

@@ -1,3 +1,4 @@
+
 import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
@@ -13,13 +14,13 @@ ApplicationWindow {
     property var statistics: []
 
     function applyFilters() {
-    controller.load_statistics(
-        operatorField.text.trim(),
-        deviceTypeField.text.trim(),
-        dateFromField.text.trim(),
-        dateToField.text.trim()
-    )
-}
+        controller.load_statistics(
+            operatorField.text.trim(),
+            deviceTypeField.text.trim(),
+            dateFromField.text.trim(),
+            dateToField.text.trim()
+        )
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -35,53 +36,73 @@ ApplicationWindow {
                 Layout.fillWidth: true
             }
 
-           Button {
+            Button {
+                text: "Add result"
+
+                onClicked: {
+                    formStatus.text = ""
+                    addDialog.open()
+                }
+            }
+
+            Button {
                 text: "Refresh"
                 onClicked: root.applyFilters()
-}
+            }
+
+            Button {
+                text: "Delete result"
+
+                onClicked: {
+                    deleteStatus.text = ""
+                    deleteDialog.open()
+                }
+            }
         }
 
         Label {
             id: statusLabel
             text: "Statistics not loaded yet"
         }
+
         RowLayout {
-    Layout.fillWidth: true
-    spacing: 10
+            Layout.fillWidth: true
+            spacing: 10
 
-    TextField {
-        id: operatorField
-        placeholderText: "Operator"
-        Layout.fillWidth: true
-    }
+            TextField {
+                id: operatorField
+                placeholderText: "Operator"
+                Layout.fillWidth: true
+            }
 
-    TextField {
-        id: deviceTypeField
-        placeholderText: "Device type"
-        Layout.fillWidth: true
-    }
+            TextField {
+                id: deviceTypeField
+                placeholderText: "Device type"
+                Layout.fillWidth: true
+            }
 
-    TextField {
-        id: dateFromField
-        placeholderText: "From: YYYY-MM-DD"
-        Layout.fillWidth: true
-    }
+            TextField {
+                id: dateFromField
+                placeholderText: "From: YYYY-MM-DD"
+                Layout.fillWidth: true
+            }
 
-    TextField {
-        id: dateToField
-        placeholderText: "To: YYYY-MM-DD"
-        Layout.fillWidth: true
-    }
+            TextField {
+                id: dateToField
+                placeholderText: "To: YYYY-MM-DD"
+                Layout.fillWidth: true
+            }
 
-    Button {
-        text: "Apply"
-        onClicked: root.applyFilters()
-    }
-}
+            Button {
+                text: "Apply"
+                onClicked: root.applyFilters()
+            }
+        }
 
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
+
             color: "#f5f5f5"
             radius: 8
 
@@ -90,7 +111,6 @@ ApplicationWindow {
                 anchors.margins: 12
                 spacing: 0
 
-                // Table header
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 40
@@ -134,7 +154,8 @@ ApplicationWindow {
                         height: 45
 
                         color: index % 2 === 0
-                               ? "#ffffff" : "#f5f5f5"
+                               ? "#ffffff"
+                               : "#f5f5f5"
 
                         RowLayout {
                             anchors.fill: parent
@@ -165,6 +186,127 @@ ApplicationWindow {
         }
     }
 
+    Dialog {
+        id: addDialog
+
+        title: "Add test result"
+        modal: true
+
+        width: 400
+        x: (parent.width - width) / 2
+        y: (parent.height - height) / 2
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 10
+
+            TextField {
+                id: deviceField
+                placeholderText: "Device type"
+                Layout.fillWidth: true
+            }
+
+            TextField {
+                id: operatorNameField
+                placeholderText: "Operator name"
+                Layout.fillWidth: true
+            }
+
+            TextField {
+                id: testedAtField
+                placeholderText: "YYYY-MM-DDTHH:MM:SS"
+                Layout.fillWidth: true
+            }
+
+            CheckBox {
+                id: passedField
+                text: "Passed"
+                checked: true
+            }
+
+            Label {
+                id: formStatus
+                text: ""
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+
+                Button {
+                    text: "Cancel"
+                    onClicked: addDialog.close()
+                }
+
+                Button {
+                    text: "Save"
+
+                    onClicked: {
+                        controller.add_test_result(
+                            deviceField.text.trim(),
+                            operatorNameField.text.trim(),
+                            testedAtField.text.trim(),
+                            passedField.checked
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: deleteDialog
+
+        title: "Delete test result"
+        modal: true
+
+        width: 350
+        x: (parent.width - width) / 2
+        y: (parent.height - height) / 2
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 10
+
+            Label {
+                text: "Enter test result ID:"
+            }
+
+            SpinBox {
+                id: deleteIdField
+                from: 1
+                to: 2147483647
+                value: 1
+                Layout.fillWidth: true
+            }
+
+            Label {
+                id: deleteStatus
+                text: ""
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+
+                Button {
+                    text: "Cancel"
+                    onClicked: deleteDialog.close()
+                }
+
+                Button {
+                    text: "Delete"
+
+                    onClicked: {
+                        controller.delete_test_result(deleteIdField.value)
+                    }
+                }
+            }
+        }
+    }
+
     Connections {
         target: controller
 
@@ -175,6 +317,30 @@ ApplicationWindow {
 
         function onStatusChanged(message) {
             statusLabel.text = message
+
+            if (addDialog.visible) {
+                formStatus.text = message
+            }
+
+            if (deleteDialog.visible) {
+                deleteStatus.text = message
+            }
+        }
+
+        function onResultCreated() {
+            addDialog.close()
+
+            deviceField.text = ""
+            operatorNameField.text = ""
+            testedAtField.text = ""
+            passedField.checked = true
+
+            root.applyFilters()
+        }
+
+        function onResultDeleted() {
+            deleteDialog.close()
+            root.applyFilters()
         }
     }
 }
