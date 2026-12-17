@@ -4,7 +4,7 @@ import pytest
 @pytest.mark.asyncio
 async def test_create_and_delete_test_result(client):
     payload = {
-        "device_type": "MotionProtect",
+        "device_type": "ThermoSensor",
         "operator_name": "Jack",
         "tested_at": "2026-11-02T12:30:00",
         "passed": True,
@@ -18,7 +18,7 @@ async def test_create_and_delete_test_result(client):
     assert response.status_code == 201
 
     record = response.json()
-    assert record["device_type"] == "MotionProtect"
+    assert record["device_type"] == "ThermoSensor"
     assert record["passed"] is True
 
     record_id = record["id"]
@@ -33,11 +33,12 @@ async def test_create_and_delete_test_result(client):
 
 
 @pytest.mark.asyncio
-async def test_create_invalid_result(client):
+@pytest.mark.parametrize("tested_at", ["invalid-date", "2026-01-01T10:00:00Z"])
+async def test_create_invalid_result(client, tested_at):
     payload = {
-        "device_type": "MotionProtect",
+        "device_type": "ThermoSensor",
         "operator_name": "Jack",
-        "tested_at": "invalid-date",
+        "tested_at": tested_at,
         "passed": True,
     }
 
@@ -63,7 +64,7 @@ async def test_statistics_unknown_operator(client):
 @pytest.mark.asyncio
 async def test_statistics_after_delete(client):
     payload = {
-        "device_type": "MotionProtect",
+        "device_type": "ThermoSensor",
         "operator_name": "Jack",
         "tested_at": "2026-01-10T10:00:00",
         "passed": True,

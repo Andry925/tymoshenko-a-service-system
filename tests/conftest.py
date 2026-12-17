@@ -3,8 +3,7 @@ import os
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from sqlalchemy.engine import make_url
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from service.api.dependencies import get_db
 from service.main import app
@@ -24,7 +23,12 @@ async def client():
             yield session
 
     async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE TABLE test_results RESTART IDENTITY"))
+        await conn.execute(
+            text(
+                "TRUNCATE TABLE test_results, measurements, sessions, devices "
+                "RESTART IDENTITY"
+            )
+        )
 
     app.dependency_overrides[get_db] = override_get_db
 
