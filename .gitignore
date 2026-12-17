@@ -143,3 +143,6 @@ dmypy.json
 
 # that should not change!
 # used in self-checking
+
+# Sessions waiting to be sent to the service
+/outbox/

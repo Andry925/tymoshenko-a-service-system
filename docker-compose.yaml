@@ -60,6 +60,7 @@ services:
 
     command: >
       sh -c "alembic upgrade head &&
+             alembic check &&
              python -m pytest tests/ -v"
 
 volumes:

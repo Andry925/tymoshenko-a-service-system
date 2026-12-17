@@ -1,97 +1,104 @@
-# Device Testing Statistics
+# Station Console
 
-A small application for storing device test results and viewing aggregated statistics. It includes a **FastAPI**
-backend, **PostgreSQL** database, and **PyQt5/QML** desktop client.
-The desktop client communicates with the database with HTTP API .
+A small workshop makes its own IoT devices. Before a device goes to a customer, it has to be tested.
+In Station Console the operator selects devices, sets a minimum or a maximum for their parameters and presses Start.
+The app decides which devices are good and saves the results.
+If the network is down, nothing is lost: the results wait on disk and are sent later.
+
+```text
+devices  --TCP-->  desktop app (QML)  --HTTP-->  service (FastAPI)  -->  PostgreSQL
+                          |
+                      outbox/  results waiting for the service
+```
+
+There is no real hardware here: `device_sim` plays the role of five devices that send data at the same time.
 
 ## Tech stack
 
-- Python 3.12, FastAPI, SQLAlchemy (async), Alembic, PostgreSQL
-- PyQt5, QML, HTTPX
-- Docker Compose, pytest, pytest-asyncio
+| Part        | Technology                                  |
+|-------------|---------------------------------------------|
+| Devices     | Python simulator, JSON lines over TCP       |
+| Desktop app | PySide6, QML, HTTPX                         |
+| Service     | FastAPI, SQLAlchemy 2 (async), Alembic      |
+| Database    | PostgreSQL 17                               |
+| Quality     | pytest, ruff, qmllint                       |
+| Run         | Docker Compose                              |
 
-## Requirements
+## Quick start
 
-- Docker and Docker Compose
-- Python 3.12+ for running the desktop client locally
-
-## 1. Configure the environment
-
-Find `.env` file in the root directory these credentials are only exposed to simplify the testing of my application not
-for production:
-
-Make sure it defines these values:
-
-```dotenv
-POSTGRES_DB=user_test
-POSTGRES_USER=user_user
-POSTGRES_PASSWORD=somepassword
-DATABASE_URL=postgresql+asyncpg://user_user:somepassword@localhost:5432/user_test
-```
-
-## 2. Start the backend
-
-```bash
-docker compose up -d --build
-```
-
-This starts PostgreSQL, waits for its healthcheck, applies Alembic migrations, and starts FastAPI.
-
-- API documentation: http://127.0.0.1:8000/docs
-- Health endpoint: http://127.0.0.1:8000/health
-
-To inspect logs:
-
-## 3. Import initial CSV data (once)
-
-After the backend has started successfully, run:
-
-```bash
-docker compose run --rm api python -m service.scripts.import_csv
-```
-
-The import script loads the CSV into the `test_results` table. **It is intended for an initially empty table** 
-
-Migrations create the table and indexes;
-
-## 4. Run the desktop client
-
-The desktop GUI runs **locally**, outside Docker. With the backend running on port `8000`, create or activate a Python
-environment and install the client dependencies:
+Docker, Python 3.12+ and a free port 5432 are required. Install the desktop app once:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install PyQt5 httpx
+pip install -r requirements-client.txt
 ```
 
-Then start the client from the project root:
+Then start the parts, `device_sim` and `client.main` each in its own terminal:
 
 ```bash
-python client/main.py
+docker compose up -d --build   # service and database
+docker compose run --rm api python -m service.scripts.import_csv   # once: demo history, 1000 results
+python -m device_sim           # five devices
+python -m client.main          # desktop app
 ```
 
-The GUI supports viewing and filtering statistics, adding a test result, and deleting an individual result **by ID**.
-Its HTTP client connects to `http://127.0.0.1:8000`.
+The demo history (`data/test_results.csv`) is sample data about 7 device types, not real measurements. Import it before the first test: the
+script refuses to run when the database already has results.
 
-## 5. Run tests
+API documentation: http://127.0.0.1:8000/docs
+
+The credentials in `.env` are for local use only, not for production.
+
+## How to check devices
+
+1. Select one or several devices. A green dot means the device is sending data.
+2. Fill in `min`, `max` or both for the parameters that matter. Parameters without limits are ignored.
+3. Enter the operator and press **Start**. Every selected device is checked on its next 5 readings.
+
+| Result   | Meaning                                                                   |
+|----------|---------------------------------------------------------------------------|
+| `passed` | every reading is within the limits                                        |
+| `failed` | at least one reading is outside the limits, the reason is shown           |
+| `error`  | the check did not finish, for example no data for 3 s; not a defect       |
+
+For example, with temperature 20-28 and battery from 20, `TS-001` passes, `TS-002` is too hot and `LS-001` has a low
+battery.
+
+## Try the failures
+
+- Type `SS-001` and press Enter in the simulator terminal: the device stops sending. Do it again to switch it on.
+- `docker compose stop api`: results wait in `outbox/`. After `docker compose start api` they are sent automatically.
+
+The reason of every failure is also in `station.log`.
+
+## API
+
+| Method   | Endpoint                          | Description                              |
+|----------|-----------------------------------|------------------------------------------|
+| `GET`    | `/health`                         | 200, or 503 if the database is down      |
+| `POST`   | `/api/v1/sessions`                | Save a check; a repeat is not duplicated |
+| `GET`    | `/api/v1/sessions`                | Latest checks, filter by `device_id`     |
+| `GET`    | `/api/v1/stat`                    | Statistics by device type                |
+| `POST`   | `/api/v1/test_result`             | Add a result manually                    |
+| `DELETE` | `/api/v1/test_result/{record_id}` | Delete a result by ID                    |
+
+## Tests and linters
 
 ```bash
-docker compose run --build --rm tests
+docker compose run --build --rm tests          # service, devices and queue, with a real PostgreSQL
 ```
 
-Compose starts a **separate test PostgreSQL container**, applies Alembic migrations, and runs the API tests with pytest.
-Tests do not use or clear the main application database.
+The desktop app tests and the linters run locally:
 
-## API endpoints
+```bash
+pip install -r requirements-dev.txt -r requirements-client.txt
+python -m pytest tests/test_session_viewmodel.py
+ruff check .
+pyside6-qmllint -W 0 client/qml/*.qml
+```
 
-| Method   | Endpoint                          | Description                       |
-|----------|-----------------------------------|-----------------------------------|
-| `GET`    | `/health`                         | Basic API health response         |
-| `GET`    | `/api/v1/stat`                    | Statistics grouped by device type |
-| `POST`   | `/api/v1/test_result`             | Create a test result              |
-| `DELETE` | `/api/v1/test_result/{record_id}` | Delete a test result by ID        |
+## Claude skill
 
-`GET /api/v1/stat` accepts optional query parameters: `operator`, `device_type`, `date_from`, and `date_to`. Dates use
-`YYYY-MM-DD`.
-
+`.claude/skills/device-report` answers questions such as "are there more defects this month?". A script calculates the
+numbers from the service, and Claude explains them.

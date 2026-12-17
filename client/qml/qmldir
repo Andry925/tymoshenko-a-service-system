@@ -1,0 +1,5 @@
+singleton Theme 1.0 Theme.qml
+StatusBadge 1.0 StatusBadge.qml
+SessionPage 1.0 SessionPage.qml
+StatisticsPage 1.0 StatisticsPage.qml
+DeviceRow 1.0 DeviceRow.qml

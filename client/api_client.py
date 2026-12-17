@@ -30,6 +30,23 @@ class ApiClient:
         )
         response.raise_for_status()
 
+    def create_session(self, session: dict) -> None:
+        response = httpx.post(
+            f"{self.base_url}/api/v1/sessions",
+            json=session,
+            timeout=5.0,
+        )
+        response.raise_for_status()
+
+    def get_sessions(self, limit: int = 20) -> list[dict]:
+        response = httpx.get(
+            f"{self.base_url}/api/v1/sessions",
+            params={"limit": limit},
+            timeout=5.0,
+        )
+        response.raise_for_status()
+        return response.json()
+
 
 if __name__ == "__main__":
     client = ApiClient()
