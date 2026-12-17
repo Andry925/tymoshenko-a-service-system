@@ -1,17 +1,16 @@
 import asyncio
 import csv
+import sys
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import insert
+from sqlalchemy import func, insert, select
 
 from service.db.database import SessionFactory, engine
 from service.models.test_result import TestResult
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CSV = PROJECT_ROOT / "data" / "test_results.csv"
-
-IMPORT_SOURCE = "initial_test_results_csv"
 
 EXPECTED_COLUMNS = {
     "Device type",
@@ -69,6 +68,10 @@ async def import_csv(file_path: Path) -> int:
     records = parse_csv(file_path)
 
     async with SessionFactory.begin() as session:
+        if await session.scalar(select(func.count()).select_from(TestResult)):
+            # A second import would double every number in the statistics.
+            raise SystemExit("Nothing imported: the database already has results")
+
         await session.execute(
             insert(TestResult),
             records,
@@ -79,7 +82,8 @@ async def import_csv(file_path: Path) -> int:
 
 async def main():
     try:
-        await import_csv(DEFAULT_CSV)
+        count = await import_csv(DEFAULT_CSV)
+        sys.stdout.write(f"Imported {count} results\n")
     finally:
         await engine.dispose()
 

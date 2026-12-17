@@ -1,12 +1,10 @@
-from datetime import datetime
-
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, NaiveDatetime
 
 
 class TestResultCreate(BaseModel):
     device_type: str
     operator_name: str
-    tested_at: datetime
+    tested_at: NaiveDatetime
     passed: bool
 
 
