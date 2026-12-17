@@ -1,15 +1,14 @@
 import asyncio
-
 from logging.config import fileConfig
 
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
-from alembic import context
 
+import service.models  # noqa: F401 - registers the tables for autogenerate
+from alembic import context
 from service.core.config import settings
 from service.db.base import Base
-import service.models
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -95,13 +94,3 @@ if context.is_offline_mode():
     run_migrations_offline()
 else:
     run_migrations_online()
-
-from service.core.config import settings
-from service.db.base import Base
-
-config.set_main_option(
-    "sqlalchemy.url",
-    settings.database_url.replace("%", "%%"),
-)
-
-target_metadata = Base.metadata
